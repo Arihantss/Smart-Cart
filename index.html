@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Cart Checkout</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f4f6f9; color: #1a1a2e; min-height: 100vh; }
+
+  header { background: #1a1a2e; color: #fff; padding: 14px 16px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.18); }
+  header .logo { width: 32px; height: 32px; background: #f0c040; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+  header h1 { font-size: 17px; font-weight: 600; }
+  header .cart-badge { margin-left: auto; background: #e74c3c; color: #fff; border-radius: 20px; padding: 3px 10px; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+  .main { padding: 14px 12px 100px; max-width: 480px; margin: 0 auto; }
+  .section-label { font-size: 12px; font-weight: 600; color: #888; text-transform: uppercase; letter-spacing: 1px; margin: 16px 0 8px; }
+
+  .categories { display: flex; gap: 8px; flex-wrap: wrap; }
+  .cat-btn { padding: 9px 18px; border: 2px solid #dde3ef; background: #fff; border-radius: 24px; font-size: 14px; font-weight: 500; color: #444; cursor: pointer; transition: all 0.18s; }
+  .cat-btn.active { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+  .cat-btn:hover:not(.active) { border-color: #1a1a2e; color: #1a1a2e; }
+
+  .products-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+  .product-card { background: #fff; border-radius: 14px; padding: 14px 12px; border: 1.5px solid #eaeaea; display: flex; flex-direction: column; gap: 6px; transition: box-shadow 0.15s, border-color 0.15s; }
+  .product-card:hover { box-shadow: 0 4px 14px rgba(26,26,46,0.10); border-color: #bbc5e0; }
+  .product-icon { font-size: 28px; text-align: center; margin-bottom: 2px; }
+  .product-name { font-size: 14px; font-weight: 600; color: #1a1a2e; }
+  .product-meta { font-size: 12px; color: #888; }
+  .product-price { font-size: 16px; font-weight: 700; color: #1a6b3c; }
+  .add-btn { margin-top: 6px; padding: 7px; background: #1a1a2e; color: #fff; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.18s; }
+  .add-btn:hover { background: #2d2d5a; }
+  .add-btn:active { transform: scale(0.97); }
+
+  .cart-section { background: #fff; border-radius: 16px; border: 1.5px solid #eaeaea; padding: 14px 14px 10px; }
+  .cart-empty { text-align: center; padding: 18px 0 8px; color: #bbb; font-size: 14px; }
+  .cart-item { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid #f0f0f0; }
+  .cart-item:last-child { border-bottom: none; }
+  .item-icon { font-size: 22px; }
+  .item-info { flex: 1; }
+  .item-name { font-size: 14px; font-weight: 500; color: #1a1a2e; }
+  .item-sub { font-size: 12px; color: #888; }
+  .item-price { font-size: 14px; font-weight: 700; color: #1a6b3c; min-width: 44px; text-align: right; }
+  .remove-btn { background: #ffeaea; border: none; color: #e74c3c; border-radius: 8px; width: 28px; height: 28px; font-size: 15px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.15s; }
+  .remove-btn:hover { background: #ffd0d0; }
+
+  .cart-totals { margin-top: 12px; background: #f4f6f9; border-radius: 10px; padding: 12px 14px; display: flex; gap: 10px; }
+  .total-box { flex: 1; text-align: center; }
+  .total-label { font-size: 11px; color: #888; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; }
+  .total-value { font-size: 20px; font-weight: 700; color: #1a1a2e; margin-top: 2px; }
+  .total-value.price-val { color: #1a6b3c; }
+
+  .action-area { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+
+  .verify-btn { width: 100%; padding: 15px; background: #1a1a2e; color: #fff; border: none; border-radius: 14px; font-size: 16px; font-weight: 700; cursor: pointer; transition: background 0.18s, transform 0.12s; }
+  .verify-btn:hover:not(:disabled) { background: #2d2d5a; }
+  .verify-btn:active:not(:disabled) { transform: scale(0.98); }
+  .verify-btn:disabled { background: #ccc; color: #999; cursor: not-allowed; }
+
+  .weight-status { border-radius: 12px; padding: 14px 16px; font-size: 14px; font-weight: 500; text-align: center; display: none; line-height: 1.5; }
+  .weight-status.checking { background: #fff8e1; color: #b8860b; border: 1.5px solid #f5d76e; display: block; }
+  .weight-status.matched  { background: #e6f5ee; color: #1a6b3c; border: 1.5px solid #a8dbb9; display: block; }
+  .weight-status.mismatch { background: #ffeaea; color: #c0392b; border: 1.5px solid #f5b8b8; display: block; }
+
+  .pay-btn { width: 100%; padding: 15px; background: #f0c040; color: #1a1a2e; border: none; border-radius: 14px; font-size: 16px; font-weight: 700; cursor: pointer; transition: background 0.18s, transform 0.12s; display: none; }
+  .pay-btn.visible { display: block; animation: popIn 0.3s cubic-bezier(.3,1.4,.5,1); }
+  .pay-btn:hover { background: #e6b800; }
+  .pay-btn:active { transform: scale(0.98); }
+  @keyframes popIn { from { transform: scale(0.88); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1a1a2e; color: #fff; padding: 12px 22px; border-radius: 30px; font-size: 14px; font-weight: 500; z-index: 999; transition: transform 0.35s cubic-bezier(.3,1.4,.5,1); max-width: 90vw; text-align: center; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.success { background: #1a6b3c; }
+  .toast.error   { background: #c0392b; }
+  .toast.info    { background: #1a1a2e; }
+
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(10,10,26,0.55); z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 20px; padding: 28px 22px; max-width: 360px; width: 100%; text-align: center; animation: popIn 0.25s cubic-bezier(.3,1.4,.5,1); }
+  .modal .check-circle { width: 64px; height: 64px; background: #e6f5ee; border-radius: 50%; margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; font-size: 30px; }
+  .modal h2 { font-size: 20px; font-weight: 700; color: #1a1a2e; margin-bottom: 8px; }
+  .modal p { font-size: 14px; color: #666; line-height: 1.7; }
+  .modal-close { margin-top: 18px; padding: 11px 32px; background: #1a1a2e; color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .modal-close:hover { background: #2d2d5a; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🛒</div>
+  <h1>Smart Cart</h1>
+  <div class="cart-badge" id="cartBadge" onclick="scrollToCart()">Cart: 0</div>
+</header>
+
+<div class="main">
+  <div class="section-label">Categories</div>
+  <div class="categories" id="categories"></div>
+
+  <div class="section-label" id="productLabel">Products</div>
+  <div class="products-grid" id="productsGrid"></div>
+
+  <div class="section-label" style="margin-top:22px;">Your Cart</div>
+  <div class="cart-section" id="cartSection">
+    <div class="cart-empty" id="cartEmpty">No items yet. Add something!</div>
+    <div id="cartItems"></div>
+  </div>
+
+  <div class="cart-totals">
+    <div class="total-box">
+      <div class="total-label">Total Price</div>
+      <div class="total-value price-val" id="totalPrice">₹0</div>
+    </div>
+    <div style="width:1px;background:#dde3ef;"></div>
+    <div class="total-box">
+      <div class="total-label">Expected Weight</div>
+      <div class="total-value" id="totalWeight">0 g</div>
+    </div>
+  </div>
+
+  <div class="action-area">
+
+    <button class="verify-btn" id="verifyBtn" onclick="verifyWeight()" disabled>
+      ⚖️ Verify Weight on Scale
+    </button>
+
+    <div class="weight-status" id="weightStatus"></div>
+
+    <button class="pay-btn" id="payBtn" onclick="doPayment()">
+      Pay ₹<span id="payAmount">0</span> — Confirm
+    </button>
+
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="check-circle">✅</div>
+    <h2>Payment Done!</h2>
+    <p id="modalSummary"></p>
+    <button class="modal-close" onclick="closeModal()">Done</button>
+  </div>
+</div>
+
+<script>
+const PRODUCTS = {
+  Groceries: [
+    { name: "Maggi",     price: 20, weight: 70,   icon: "🍜" },
+    { name: "Milk",      price: 50, weight: 500,  icon: "🥛" },
+    { name: "Bread",     price: 40, weight: 400,  icon: "🍞" },
+    { name: "Rice",      price: 60, weight: 1000, icon: "🍚" },
+  ],
+  Beverages: [
+    { name: "Cola",         price: 40, weight: 300, icon: "🥤" },
+    { name: "Orange Juice", price: 55, weight: 250, icon: "🧃" },
+    { name: "Water",        price: 20, weight: 500, icon: "💧" },
+    { name: "Lassi",        price: 30, weight: 200, icon: "🍶" },
+  ],
+  Snacks: [
+    { name: "Chips",     price: 20, weight: 50,  icon: "🥔" },
+    { name: "Chocolate", price: 25, weight: 45,  icon: "🍫" },
+    { name: "Biscuits",  price: 15, weight: 100, icon: "🍪" },
+    { name: "Namkeen",   price: 30, weight: 200, icon: "🥜" },
+  ],
+};
+
+const ESP32_IP = "192.168.4.1";
+let cart = [];
+let activeCategory = "Groceries";
+let weightVerified = false;
+
+function renderCategories() {
+  document.getElementById("categories").innerHTML = Object.keys(PRODUCTS).map(cat =>
+    `<button class="cat-btn ${cat === activeCategory ? 'active' : ''}" onclick="selectCategory('${cat}')">${catIcon(cat)} ${cat}</button>`
+  ).join("");
+}
+
+function catIcon(c) {
+  return { Groceries: "🛍️", Beverages: "🥤", Snacks: "🍿" }[c] || "📦";
+}
+
+function selectCategory(cat) {
+  activeCategory = cat;
+  renderCategories();
+  renderProducts();
+  document.getElementById("productLabel").textContent = cat + " — Pick items";
+}
+
+function renderProducts() {
+  document.getElementById("productsGrid").innerHTML = PRODUCTS[activeCategory].map((p, i) =>
+    `<div class="product-card">
+      <div class="product-icon">${p.icon}</div>
+      <div class="product-name">${p.name}</div>
+      <div class="product-meta">${p.weight}g</div>
+      <div class="product-price">₹${p.price}</div>
+      <button class="add-btn" onclick="addToCart('${activeCategory}',${i})">+ Add</button>
+    </div>`
+  ).join("");
+}
+
+function addToCart(cat, idx) {
+  const p = PRODUCTS[cat][idx];
+  const existing = cart.find(c => c.name === p.name);
+  existing ? existing.qty++ : cart.push({ ...p, qty: 1 });
+  resetVerification();
+  renderCart();
+  showToast(`${p.icon} ${p.name} added!`, "info");
+}
+
+function removeFromCart(name) {
+  cart = cart.filter(c => c.name !== name);
+  resetVerification();
+  renderCart();
+}
+
+function resetVerification() {
+  weightVerified = false;
+  const s = document.getElementById("weightStatus");
+  s.className = "weight-status";
+  s.textContent = "";
+  document.getElementById("payBtn").classList.remove("visible");
+  document.getElementById("verifyBtn").disabled = cart.length === 0;
+}
+
+function renderCart() {
+  const totalQty    = cart.reduce((s, c) => s + c.qty, 0);
+  const totalPrice  = cart.reduce((s, c) => s + c.price * c.qty, 0);
+  const totalWeight = cart.reduce((s, c) => s + c.weight * c.qty, 0);
+
+  document.getElementById("cartBadge").textContent  = `Cart: ${totalQty}`;
+  document.getElementById("totalPrice").textContent = `₹${totalPrice}`;
+  document.getElementById("totalWeight").textContent = `${totalWeight} g`;
+  document.getElementById("payAmount").textContent   = totalPrice;
+  document.getElementById("verifyBtn").disabled = cart.length === 0;
+
+  const emptyEl = document.getElementById("cartEmpty");
+  const itemsEl = document.getElementById("cartItems");
+
+  if (cart.length === 0) {
+    emptyEl.style.display = "block";
+    itemsEl.innerHTML = "";
+    return;
+  }
+  emptyEl.style.display = "none";
+  itemsEl.innerHTML = cart.map(c =>
+    `<div class="cart-item">
+      <div class="item-icon">${c.icon}</div>
+      <div class="item-info">
+        <div class="item-name">${c.name}${c.qty > 1 ? ` <span style="background:#eef2ff;color:#3a3a8c;font-size:11px;padding:1px 7px;border-radius:10px;font-weight:600">x${c.qty}</span>` : ""}</div>
+        <div class="item-sub">${c.weight * c.qty}g · ₹${c.price} each</div>
+      </div>
+      <div class="item-price">₹${c.price * c.qty}</div>
+      <button class="remove-btn" onclick="removeFromCart('${c.name}')" title="Remove">✕</button>
+    </div>`
+  ).join("");
+}
+
+function scrollToCart() {
+  document.getElementById("cartSection").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function verifyWeight() {
+  const totalWeight = cart.reduce((s, c) => s + c.weight * c.qty, 0);
+  const statusEl   = document.getElementById("weightStatus");
+  const verifyBtn  = document.getElementById("verifyBtn");
+  const payBtn     = document.getElementById("payBtn");
+
+  statusEl.className = "weight-status checking";
+  statusEl.textContent = "⏳ Checking weight on scale... please wait";
+  verifyBtn.disabled = true;
+  payBtn.classList.remove("visible");
+  weightVerified = false;
+
+  try {
+    const res  = await fetch(`http://${ESP32_IP}/data?weight=${totalWeight}`, {
+      method: "GET",
+      signal: AbortSignal.timeout(8000)
+    });
+    const text = await res.text();
+
+    if (res.ok && text.includes("MATCH")) {
+      statusEl.className = "weight-status matched";
+      statusEl.textContent = `✅ Weight matched! ${totalWeight}g confirmed. Tap Pay to complete.`;
+      payBtn.classList.add("visible");
+      weightVerified = true;
+    } else {
+      statusEl.className = "weight-status mismatch";
+      statusEl.textContent = `❌ Weight mismatch! Place all items on the scale correctly and try again.`;
+      verifyBtn.disabled = false;
+    }
+  } catch (err) {
+    statusEl.className = "weight-status mismatch";
+    if (err.name === "TimeoutError") {
+      statusEl.textContent = `❌ Scale not responding. Is the ESP32 powered on?`;
+    } else {
+      statusEl.textContent = `❌ Cannot reach scale. Make sure your phone is on "SmartCart" Wi-Fi.`;
+    }
+    verifyBtn.disabled = false;
+  }
+}
+
+function doPayment() {
+  if (!weightVerified) return;
+  const totalPrice  = cart.reduce((s, c) => s + c.price * c.qty, 0);
+  const totalWeight = cart.reduce((s, c) => s + c.weight * c.qty, 0);
+  const items = cart.map(c => `${c.icon} ${c.name} x${c.qty}`).join(", ");
+  document.getElementById("modalSummary").innerHTML =
+    `${items}<br><br><strong>Total: ₹${totalPrice}</strong><br>Verified weight: ${totalWeight}g`;
+  document.getElementById("modalOverlay").classList.add("open");
+}
+
+function closeModal() {
+  document.getElementById("modalOverlay").classList.remove("open");
+  cart = [];
+  resetVerification();
+  renderCart();
+  showToast("Thank you for shopping! 🎉", "success");
+}
+
+let toastTimer;
+function showToast(msg, type = "info") {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = `toast ${type} show`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+}
+
+renderCategories();
+renderProducts();
+renderCart();
+</script>
+</body>
+</html>
